@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project Quest — Project Management, Playable</title>
+<style>
+  :root{
+    --ink:#1a1c2c; --panel:#fff8e7; --panel2:#f4e8c8; --accent:#e4572e; --accent2:#2e86ab;
+    --good:#3a9d5c; --warn:#e8a13a; --bad:#c0392b; --shadow:4px 4px 0 #1a1c2c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Courier New",ui-monospace,monospace;background:#22263f;color:var(--ink)}
+  header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
+    padding:12px 16px;background:var(--ink);color:#ffe9a8}
+  header h1{margin:0;font-size:22px;letter-spacing:1px;text-shadow:2px 2px 0 var(--accent)}
+  header .sub{font-size:12px;color:#cfd3ff}
+  .sample{background:var(--warn);color:var(--ink);font-weight:bold;padding:3px 8px;border:2px solid #000;font-size:11px}
+  button,select,input,textarea{font-family:inherit;font-size:13px}
+  button{background:var(--panel);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);
+    padding:6px 10px;cursor:pointer;font-weight:bold}
+  button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+  button.primary{background:var(--accent);color:#fff}
+  button.small{padding:2px 7px;font-size:11px;box-shadow:2px 2px 0 var(--ink)}
+  .layout{display:grid;grid-template-columns:minmax(320px,1.35fr) minmax(300px,1fr);gap:14px;padding:14px;max-width:1400px;margin:0 auto}
+  @media(max-width:900px){.layout{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:3px solid var(--ink);box-shadow:var(--shadow);padding:12px}
+  .card h2{margin:0 0 8px;font-size:16px}
+  canvas{width:100%;height:auto;display:block;background:#7ec850;border:3px solid var(--ink);image-rendering:pixelated}
+  #dialogue{min-height:86px;margin-top:10px;background:#fff;border:3px solid var(--ink);padding:10px;position:relative}
+  #dialogue:before{content:"";position:absolute;top:-13px;left:34px;border:6px solid transparent;border-bottom-color:var(--ink)}
+  #dialogue .who{font-weight:bold;color:var(--accent)}
+  #dialogue .status{font-size:12px;margin-top:4px}
+  .pill{display:inline-block;padding:1px 7px;border:2px solid var(--ink);font-size:11px;font-weight:bold;margin-right:4px}
+  .pill.done{background:#bfe8cc}.pill.blocked{background:#f6c1bb}.pill.audit{background:#ffe1a8}
+  .pill.inprogress{background:#bcdcf0}.pill.todo{background:#e6e2d3}
+  .touch{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:10px}
+  .dpad{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:3px}
+  .dpad button{padding:0;font-size:16px}
+  .dpad .blank{visibility:hidden}
+  #btnInteract{width:76px;height:76px;border-radius:50%;background:var(--accent);color:#fff;font-size:15px}
+  .hint{font-size:12px;color:#444;margin-top:8px}
+  .task{border:2px solid var(--ink);background:#fff;padding:8px;margin-bottom:8px}
+  .task.blocked{opacity:.85;background:#fdf0ee}
+  .task.done .t{text-decoration:line-through}
+  .task .t{font-weight:bold}
+  .task .meta{font-size:11px;color:#444;margin:3px 0}
+  .task .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
+  form label{display:block;font-size:11px;font-weight:bold;margin-top:8px}
+  form input,form select,form textarea{width:100%;padding:6px;border:2px solid var(--ink);background:#fff}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .mile{border-left:6px solid var(--accent2);background:#fff;padding:6px 8px;margin-bottom:6px;border-top:2px solid var(--ink);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+  .bar{height:12px;border:2px solid var(--ink);background:#fff;margin-top:4px}
+  .bar i{display:block;height:100%;background:var(--good)}
+  textarea#importBox{width:100%;height:90px;border:2px solid var(--ink);font-size:11px}
+  .lang button.on{background:var(--accent2);color:#fff}
+  .deptdot{display:inline-block;width:10px;height:10px;border:2px solid var(--ink);vertical-align:-1px;margin-right:4px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>⚔ PROJECT QUEST</h1>
+    <div class="sub" data-i18n="tagline">Walk the project. Talk to the team. Ship the quest.</div>
+  </div>
+  <span class="sample" data-i18n="sample">SAMPLE DATA — prototype, no live API connected</span>
+  <div class="lang" role="group" aria-label="Language">
+    <button data-lang="en" class="on">EN</button><button data-lang="es">ES</button><button data-lang="fr">FR</button>
+  </div>
+</header>
+
+<div class="layout">
+  <section class="card">
+    <h2 data-i18n="world">The World — Office &amp; Job Site</h2>
+    <canvas id="game" width="640" height="448" aria-label="Project Quest game world"></canvas>
+    <div id="dialogue"><span class="who" data-i18n="narrator">Narrator</span>
+      <div id="dialogueText" data-i18n="intro">Use WASD / arrow keys to walk. Stand near a teammate and press E to hear their live status.</div>
+      <div class="status" id="dialogueStatus"></div>
+    </div>
+    <div class="touch">
+      <div class="dpad">
+        <span class="blank"></span><button data-dir="up" aria-label="Up">▲</button><span class="blank"></span>
+        <button data-dir="left" aria-label="Left">◀</button><span class="blank"></span><button data-dir="right" aria-label="Right">▶</button>
+        <span class="blank"></span><button data-dir="down" aria-label="Down">▼</button><span class="blank"></span>
+      </div>
+      <button id="btnInteract">E<br><span data-i18n="talk">TALK</span></button>
+    </div>
+    <p class="hint" data-i18n="controls">Controls: WASD / arrows to move · E or TALK to interact · NPC badges: ! = blocked, ? = in audit, ✓ = all clear</p>
+  </section>
+
+  <aside>
+    <section class="card">
+      <h2 data-i18n="board">Quest Board — Tasks</h2>
+      <div id="progress"></div>
+      <div id="taskList" style="margin-top:10px"></div>
+    </section>
+
+    <section class="card" style="margin-top:14px">
+      <h2 id="formTitle" data-i18n="addTask">Add / Edit Task</h2>
+      <form id="taskForm">
+        <input type="hidden" id="fId">
+        <label data-i18n="title">Title</label><input id="fTitle" required>
+        <div class="grid2">
+          <div><label data-i18n="dept">Department</label>
+            <select id="fDept"></select></div>
+          <div><label data-i18n="status">Status</label>
+            <select id="fStatus">
+              <option value="todo">To do</option><option value="inprogress">In progress</option>
+              <option value="audit">In audit / review</option><option value="done">Done</option>
+            </select></div>
+          <div><label data-i18n="due">Due date</label><input id="fDue" type="date"></div>
+          <div><label data-i18n="milestone">Milestone / goal</label><select id="fMile"></select></div>
+        </div>
+        <label data-i18n="deps">Depends on (task IDs, comma-separated — blocked until they are Done)</label>
+        <input id="fDeps" placeholder="e.g. T1, T3">
+        <label data-i18n="note">Status note (what the NPC says)</label>
+        <input id="fNote" placeholder="Waiting on supplier quote…">
+        <div style="margin-top:10px;display:flex;gap:8px">
+          <button class="primary" type="submit" data-i18n="save">Save task</button>
+          <button type="button" id="btnClearForm" data-i18n="clear">Clear</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card" style="margin-top:14px">
+      <h2 data-i18n="milestones">Milestones / Goals</h2>
+      <div id="mileList"></div>
+      <form id="mileForm" style="display:flex;gap:8px;margin-top:8px">
+        <input id="mName" required placeholder="New milestone…" style="flex:1;padding:6px;border:2px solid var(--ink)">
+        <input id="mDue" type="date" style="padding:6px;border:2px solid var(--ink)">
+        <button class="primary" type="submit" data-i18n="add">Add</button>
+      </form>
+    </section>
+
+    <section class="card" style="margin-top:14px">
+      <h2 data-i18n="sync">Import / Export (Jira · Teamwork · Confluence)</h2>
+      <p class="hint" data-i18n="syncHint">Prototype sync is file-based JSON — no live API yet. Export maps to Jira/Teamwork-style fields; see README for the mapping and roadmap.</p>
+      <textarea id="importBox" placeholder='Paste exported JSON here, then Import…'></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <button id="btnExport" data-i18n="export">Export JSON</button>
+        <button id="btnImport" data-i18n="import">Import JSON</button>
+        <button id="btnReset" data-i18n="reset">Reset sample data</button>
+      </div>
+      <p class="hint" id="syncMsg"></p>
+    </section>
+  </aside>
+</div>
+
+<script>
+"use strict";
+/* ============ i18n ============ */
+const I18N = {
+  en:{tagline:"Walk the project. Talk to the team. Ship the quest.",sample:"SAMPLE DATA — prototype, no live API connected",
+    world:"The World — Office & Job Site",narrator:"Narrator",talk:"TALK",
+    intro:"Use WASD / arrow keys to walk. Stand near a teammate and press E to hear their live status.",
+    controls:"Controls: WASD / arrows to move · E or TALK to interact · NPC badges: ! = blocked, ? = in audit, ✓ = all clear",
+    board:"Quest Board — Tasks",addTask:"Add / Edit Task",title:"Title",dept:"Department",status:"Status",due:"Due date",
+    milestone:"Milestone / goal",deps:"Depends on (task IDs, comma-separated — blocked until they are Done)",
+    note:"Status note (what the NPC says)",save:"Save task",clear:"Clear",milestones:"Milestones / Goals",add:"Add",
+    sync:"Import / Export (Jira · Teamwork · Confluence)",
+    syncHint:"Prototype sync is file-based JSON — no live API yet. Export maps to Jira/Teamwork-style fields; see README for the mapping and roadmap.",
+    export:"Export JSON",import:"Import JSON",reset:"Reset sample data",
+    blocked:"BLOCKED",done:"Done",audit:"In audit",inprogress:"In progress",todo:"To do",
+    waitingOn:"Waiting on",complete:"Complete",edit:"Edit",del:"Delete",reopen:"Reopen",
+    tasksDone:"tasks done",noTasks:"No tasks yet — add your first quest below.",
+    npcBlocked:"I'm blocked!",npcAudit:"Heads down — auditing.",npcBusy:"Making progress.",npcClear:"All clear over here!",
+    npcDone:"Everything on my plate is done. 🎉",nearby:"Press E to talk to",exported:"Exported to the box above — copy it anywhere.",
+    imported:"Imported OK.",importErr:"Import failed: invalid JSON or shape.",resetMsg:"Sample data restored."},
+  es:{tagline:"Recorre el proyecto. Habla con el equipo. Entrega la misión.",sample:"DATOS DE EJEMPLO — prototipo, sin API en vivo",
+    world:"El Mundo — Oficina y Obra",narrator:"Narrador",talk:"HABLAR",
+    intro:"Usa WASD / flechas para caminar. Acércate a un compañero y pulsa E para oír su estado.",
+    controls:"Controles: WASD / flechas · E o HABLAR para interactuar · ! = bloqueado, ? = en auditoría, ✓ = todo bien",
+    board:"Tablero de Misiones — Tareas",addTask:"Añadir / Editar Tarea",title:"Título",dept:"Departamento",status:"Estado",due:"Fecha límite",
+    milestone:"Hito / meta",deps:"Depende de (IDs separados por comas — bloqueada hasta que estén Hechas)",
+    note:"Nota de estado (lo que dice el personaje)",save:"Guardar tarea",clear:"Limpiar",milestones:"Hitos / Metas",add:"Añadir",
+    sync:"Importar / Exportar (Jira · Teamwork · Confluence)",
+    syncHint:"La sincronización del prototipo es JSON por archivo — aún sin API en vivo. Ver README.",
+    export:"Exportar JSON",import:"Importar JSON",reset:"Restablecer ejemplo",
+    blocked:"BLOQUEADA",done:"Hecha",audit:"En auditoría",inprogress:"En curso",todo:"Por hacer",
+    waitingOn:"Esperando a",complete:"Completar",edit:"Editar",del:"Borrar",reopen:"Reabrir",
+    tasksDone:"tareas hechas",noTasks:"Sin tareas — añade tu primera misión abajo.",
+    npcBlocked:"¡Estoy bloqueado!",npcAudit:"Concentrado — auditando.",npcBusy:"Avanzando.",npcClear:"¡Todo bien por aquí!",
+    npcDone:"Todo lo mío está hecho. 🎉",nearby:"Pulsa E para hablar con",exported:"Exportado arriba — cópialo donde quieras.",
+    imported:"Importado OK.",importErr:"Error de importación: JSON no válido.",resetMsg:"Datos de ejemplo restaurados."},
+  fr:{tagline:"Parcourez le projet. Parlez à l'équipe. Livrez la quête.",sample:"DONNÉES D'EXEMPLE — prototype, aucune API en direct",
+    world:"Le Monde — Bureau et Chantier",narrator:"Narrateur",talk:"PARLER",
+    intro:"WASD / flèches pour marcher. Approchez un coéquipier et appuyez sur E pour son statut.",
+    controls:"Contrôles : WASD / flèches · E ou PARLER pour interagir · ! = bloqué, ? = en audit, ✓ = tout va bien",
+    board:"Tableau des Quêtes — Tâches",addTask:"Ajouter / Modifier une Tâche",title:"Titre",dept:"Département",status:"Statut",due:"Échéance",
+    milestone:"Jalon / objectif",deps:"Dépend de (IDs séparés par des virgules — bloquée jusqu'à Terminé)",
+    note:"Note de statut (ce que dit le personnage)",save:"Enregistrer",clear:"Effacer",milestones:"Jalons / Objectifs",add:"Ajouter",
+    sync:"Importer / Exporter (Jira · Teamwork · Confluence)",
+    syncHint:"Synchronisation prototype par fichier JSON — pas encore d'API en direct. Voir README.",
+    export:"Exporter JSON",import:"Importer JSON",reset:"Réinitialiser l'exemple",
+    blocked:"BLOQUÉE",done:"Terminé",audit:"En audit",inprogress:"En cours",todo:"À faire",
+    waitingOn:"En attente de",complete:"Terminer",edit:"Modifier",del:"Supprimer",reopen:"Rouvrir",
+    tasksDone:"tâches terminées",noTasks:"Aucune tâche — ajoutez votre première quête ci-dessous.",
+    npcBlocked:"Je suis bloqué !",npcAudit:"Concentré — audit en cours.",npcBusy:"Ça avance.",npcClear:"Tout va bien ici !",
+    npcDone:"Tout est terminé de mon côté. 🎉",nearby:"Appuyez sur E pour parler à",exported:"Exporté ci-dessus — copiez-le où vous voulez.",
+    imported:"Import OK.",importErr:"Échec d'import : JSON invalide.",resetMsg:"Données d'exemple restaurées."}
+};
+let lang = localStorage.getItem("pq-lang") || "en";
+const t = k => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
+
+/* ============ data ============ */
+const DEPTS = [
+  {id:"Engineering", npc:"Eng. Ada",   color:"#2e86ab", x:110, y:120, room:"Office"},
+  {id:"Operations",  npc:"Ops Omar",   color:"#e4572e", x:300, y:120, room:"Office"},
+  {id:"Marketing",   npc:"Mkt Mia",    color:"#9b5de5", x:490, y:120, room:"Office"},
+  {id:"Finance",     npc:"Fin Finn",   color:"#3a9d5c", x:110, y:330, room:"Office"},
+  {id:"QA",          npc:"QA Quinn",   color:"#e8a13a", x:300, y:330, room:"Lab"},
+  {id:"Supplier",    npc:"Sup. Sam",   color:"#8d6e63", x:520, y:345, room:"Job Site"}
+];
+const SAMPLE = {
+  milestones:[
+    {id:"M1", name:"Prototype freeze", due:"2027-01-15"},
+    {id:"M2", name:"First production run", due:"2027-02-20"},
+    {id:"M3", name:"Launch", due:"2027-03-31"}
+  ],
+  tasks:[
+    {id:"T1",title:"Finalize CAD rev C",dept:"Engineering",status:"done",deps:[],milestone:"M1",due:"2026-12-18",note:"Rev C released to the vault."},
+    {id:"T2",title:"Quote tooling with supplier",dept:"Supplier",status:"inprogress",deps:["T1"],milestone:"M1",due:"2026-12-27",note:"Quote due Friday; steel surcharge is the swing factor."},
+    {id:"T3",title:"Approve tooling budget",dept:"Finance",status:"todo",deps:["T2"],milestone:"M1",due:"2027-01-05",note:"Need Sam's quote before I can sign."},
+    {id:"T4",title:"Build EVT units (×30)",dept:"Operations",status:"todo",deps:["T3"],milestone:"M2",due:"2027-01-25",note:"Line is ready; waiting on budget + parts."},
+    {id:"T5",title:"Drop / reliability testing",dept:"QA",status:"audit",deps:["T1"],milestone:"M1",due:"2026-12-30",note:"Auditing rev B failure data while EVT builds."},
+    {id:"T6",title:"Launch page + retailer deck",dept:"Marketing",status:"inprogress",deps:[],milestone:"M3",due:"2027-02-10",note:"Deck v2 out for review; photos pending EVT units."},
+    {id:"T7",title:"Packaging artwork sign-off",dept:"Marketing",status:"todo",deps:["T5"],milestone:"M2",due:"2027-02-01",note:"Can't lock claims copy until QA clears testing."}
+  ]
+};
+let state;
+try{ state = JSON.parse(localStorage.getItem("pq-state")) || structuredClone(SAMPLE); }
+catch(e){ state = structuredClone(SAMPLE); }
+if(!state.tasks || !state.milestones) state = structuredClone(SAMPLE);
+const save = () => localStorage.setItem("pq-state", JSON.stringify(state));
+const byId = id => state.tasks.find(x=>x.id===id);
+const isBlocked = task => task.status!=="done" && task.deps.some(d=>{const p=byId(d);return p && p.status!=="done";});
+const effStatus = task => isBlocked(task) ? "blocked" : task.status;
+
+/* ============ board rendering ============ */
+const $ = id => document.getElementById(id);
+function render(){
+  document.querySelectorAll("[data-i18n]").forEach(el=>{ el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll(".lang button").forEach(b=>b.classList.toggle("on", b.dataset.lang===lang));
+  document.documentElement.lang = lang;
+
+  const done = state.tasks.filter(x=>x.status==="done").length;
+  const pct = state.tasks.length ? Math.round(100*done/state.tasks.length) : 0;
+  $("progress").innerHTML = `<b>${done}/${state.tasks.length}</b> ${t("tasksDone")} · ${pct}%<div class="bar"><i style="width:${pct}%"></i></div>`;
+
+  $("taskList").innerHTML = state.tasks.length ? state.tasks.map(task=>{
+    const es = effStatus(task);
+    const dept = DEPTS.find(d=>d.id===task.dept);
+    const depNames = task.deps.map(d=>{const p=byId(d);return p?d+" "+p.title:d;}).join(", ");
+    return `<div class="task ${es}">
+      <div class="t"><span class="deptdot" style="background:${dept?dept.color:"#999"}"></span>${task.id} · ${escapeHtml(task.title)}</div>
+      <div class="meta">${task.dept}${task.due?" · 📅 "+task.due:""}${task.milestone?" · 🏁 "+task.milestone:""}</div>
+      <span class="pill ${es}">${t(es==="blocked"?"blocked":es)}</span>
+      ${es==="blocked"?`<span class="meta">${t("waitingOn")}: ${escapeHtml(depNames)}</span>`:""}
+      ${task.note?`<div class="meta">“${escapeHtml(task.note)}”</div>`:""}
+      <div class="row">
+        ${task.status!=="done"
+          ? `<button class="small" data-act="complete" data-id="${task.id}">✓ ${t("complete")}</button>`
+          : `<button class="small" data-act="reopen" data-id="${task.id}">↩ ${t("reopen")}</button>`}
+        <button class="small" data-act="edit" data-id="${task.id}">✎ ${t("edit")}</button>
+        <button class="small" data-act="del" data-id="${task.id}">✕ ${t("del")}</button>
+      </div></div>`;
+  }).join("") : `<p class="hint">${t("noTasks")}</p>`;
+
+  $("mileList").innerHTML = state.milestones.map(m=>{
+    const mt = state.tasks.filter(x=>x.milestone===m.id);
+    const md = mt.filter(x=>x.status==="done").length;
+    const mp = mt.length ? Math.round(100*md/mt.length) : 0;
+    return `<div class="mile"><b>🏁 ${m.id} · ${escapeHtml(m.name)}</b>${m.due?" · 📅 "+m.due:""}
+      <div class="meta" style="font-size:11px">${md}/${mt.length} ${t("tasksDone")}</div>
+      <div class="bar"><i style="width:${mp}%"></i></div></div>`;
+  }).join("");
+
+  $("fDept").innerHTML = DEPTS.map(d=>`<option>${d.id}</option>`).join("");
+  $("fMile").innerHTML = `<option value="">—</option>` + state.milestones.map(m=>`<option value="${m.id}">${m.id} ${escapeHtml(m.name)}</option>`).join("");
+  save();
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+$("taskList").addEventListener("click", e=>{
+  const b = e.target.closest("button[data-act]"); if(!b) return;
+  const task = byId(b.dataset.id); if(!task) return;
+  if(b.dataset.act==="complete") task.status="done";
+  if(b.dataset.act==="reopen") task.status="inprogress";
+  if(b.dataset.act==="del") state.tasks = state.tasks.filter(x=>x.id!==task.id);
+  if(b.dataset.act==="edit"){
+    $("fId").value=task.id; $("fTitle").value=task.title; $("fDept").value=task.dept;
+    $("fStatus").value=task.status; $("fDue").value=task.due||""; $("fMile").value=task.milestone||"";
+    $("fDeps").value=task.deps.join(", "); $("fNote").value=task.note||"";
+    $("fTitle").focus(); return;
+  }
+  render();
+});
+$("taskForm").addEventListener("submit", e=>{
+  e.preventDefault();
+  const id = $("fId").value || ("T"+(Math.max(0,...state.tasks.map(x=>parseInt(x.id.slice(1))||0))+1));
+  const task = {id, title:$("fTitle").value.trim(), dept:$("fDept").value, status:$("fStatus").value,
+    due:$("fDue").value, milestone:$("fMile").value,
+    deps:$("fDeps").value.split(",").map(s=>s.trim()).filter(Boolean).filter(d=>d!==id),
+    note:$("fNote").value.trim()};
+  const i = state.tasks.findIndex(x=>x.id===id);
+  if(i>=0) state.tasks[i]=task; else state.tasks.push(task);
+  e.target.reset(); $("fId").value=""; render();
+});
+$("btnClearForm").onclick = ()=>{ $("taskForm").reset(); $("fId").value=""; };
+$("mileForm").addEventListener("submit", e=>{
+  e.preventDefault();
+  const id = "M"+(Math.max(0,...state.milestones.map(x=>parseInt(x.id.slice(1))||0))+1);
+  state.milestones.push({id, name:$("mName").value.trim(), due:$("mDue").value});
+  e.target.reset(); render();
+});
+document.querySelectorAll(".lang button").forEach(b=>b.onclick=()=>{
+  lang=b.dataset.lang; localStorage.setItem("pq-lang",lang); render();
+});
+
+/* ============ import / export ============ */
+/* Export shape (Jira/Teamwork-flavoured): {project, issues:[{key,summary,assigneeDept,status,
+   duedate,dependsOn:[keys],milestone,note}], milestones:[{id,name,due}]}
+   Import accepts that shape OR the internal {tasks,milestones} shape. */
+$("btnExport").onclick = ()=>{
+  const out = {project:"Project Quest", exportedAt:new Date().toISOString(),
+    issues:state.tasks.map(x=>({key:x.id,summary:x.title,assigneeDept:x.dept,
+      status:{todo:"To Do",inprogress:"In Progress",audit:"In Review",done:"Done"}[x.status],
+      duedate:x.due||null,dependsOn:x.deps,milestone:x.milestone||null,note:x.note||""})),
+    milestones:state.milestones};
+  $("importBox").value = JSON.stringify(out,null,2);
+  $("syncMsg").textContent = t("exported");
+};
+$("btnImport").onclick = ()=>{
+  try{
+    const data = JSON.parse($("importBox").value);
+    if(Array.isArray(data.tasks)){ state = {tasks:data.tasks, milestones:data.milestones||[]}; }
+    else if(Array.isArray(data.issues)){
+      const rev = {"To Do":"todo","In Progress":"inprogress","In Review":"audit","Done":"done"};
+      state = {milestones:data.milestones||[],
+        tasks:data.issues.map(i=>({id:i.key,title:i.summary,dept:i.assigneeDept||"Engineering",
+          status:rev[i.status]||"todo",due:i.duedate||"",milestone:i.milestone||"",
+          deps:i.dependsOn||[],note:i.note||""}))};
+    } else throw new Error("shape");
+    render(); $("syncMsg").textContent = t("imported");
+  }catch(err){ $("syncMsg").textContent = t("importErr"); }
+};
+$("btnReset").onclick = ()=>{ state = structuredClone(SAMPLE); render(); $("syncMsg").textContent=t("resetMsg"); };
+
+/* ============ game world ============ */
+const cv = $("game"), ctx = cv.getContext("2d");
+const player = {x:320,y:240,w:20,h:26,speed:2.6,dir:"down",frame:0};
+const keys = {};
+const walls = [ // [x,y,w,h] room dividers with door gaps
+  [0,0,640,14],[0,434,640,14],[0,0,14,448],[626,0,14,448],
+  [200,14,12,150],[200,196,12,60],           // vertical divider 1 (door gap 164-196)
+  [420,14,12,150],[420,196,12,60],           // vertical divider 2
+  [14,256,170,12],[216,256,190,12],[438,256,188,12] // horizontal divider (door gaps)
+];
+function collide(x,y){
+  return walls.some(([wx,wy,ww,wh])=> x<wx+ww && x+player.w>wx && y<wy+wh && y+player.h>wy);
+}
+addEventListener("keydown",e=>{
+  if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  keys[e.key.toLowerCase()]=true;
+  if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(e.key.toLowerCase())) e.preventDefault();
+  if(e.key.toLowerCase()==="e") interact();
+});
+addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+const touchDir = {};
+document.querySelectorAll("[data-dir]").forEach(b=>{
+  const d=b.dataset.dir;
+  const on=e=>{e.preventDefault();touchDir[d]=true;}, off=()=>touchDir[d]=false;
+  b.addEventListener("pointerdown",on); b.addEventListener("pointerup",off);
+  b.addEventListener("pointerleave",off); b.addEventListener("pointercancel",off);
+});
+$("btnInteract").onclick = interact;
+
+function npcState(dept){
+  const mine = state.tasks.filter(x=>x.dept===dept.id);
+  const blocked = mine.filter(isBlocked), audit = mine.filter(x=>x.status==="audit"&&!isBlocked(x));
+  const active = mine.filter(x=>x.status==="inprogress"&&!isBlocked(x));
+  if(blocked.length) return {badge:"!",cls:"blocked",tasks:blocked};
+  if(audit.length) return {badge:"?",cls:"audit",tasks:audit};
+  if(active.length) return {badge:"…",cls:"inprogress",tasks:active};
+  return {badge:"✓",cls:"done",tasks:mine};
+}
+function nearestNpc(){
+  let best=null,bd=70;
+  for(const d of DEPTS){
+    const dist=Math.hypot(player.x+10-(d.x+10),player.y+13-(d.y+13));
+    if(dist<bd){bd=dist;best=d;}
+  }
+  return best;
+}
+function interact(){
+  const d = nearestNpc(); if(!d) return;
+  const s = npcState(d), mine = state.tasks.filter(x=>x.dept===d.id);
+  const open = mine.filter(x=>x.status!=="done");
+  let line;
+  if(!open.length) line = t("npcDone");
+  else if(s.cls==="blocked"){
+    const b=s.tasks[0], wait=b.deps.filter(x=>{const p=byId(x);return p&&p.status!=="done";})
+      .map(x=>{const p=byId(x);return x+" ("+p.dept+")";}).join(", ");
+    line = `${t("npcBlocked")} “${b.title}” — ${t("waitingOn")} ${wait}. ${b.note||""}`;
+  } else if(s.cls==="audit") line = `${t("npcAudit")} “${s.tasks[0].title}”. ${s.tasks[0].note||""}`;
+  else if(s.cls==="inprogress") line = `${t("npcBusy")} “${s.tasks[0].title}”. ${s.tasks[0].note||""}`;
+  else line = `${t("npcClear")} Next up: “${open[0].title}”. ${open[0].note||""}`;
+  document.querySelector("#dialogue .who").textContent = `${d.npc} · ${d.id} (${d.room})`;
+  $("dialogueText").textContent = line;
+  $("dialogueStatus").innerHTML = mine.map(x=>
+    `<span class="pill ${effStatus(x)}">${x.id} ${t(effStatus(x)==="blocked"?"blocked":effStatus(x))}</span>`).join("");
+}
+function drawSprite(x,y,color,dir,frame,isPlayer){
+  // 20x26 pixel person: head, body, legs
+  ctx.fillStyle="#f2c094"; ctx.fillRect(x+5,y,10,9);                    // head
+  ctx.fillStyle="#333";    ctx.fillRect(x+5,y,10,3);                    // hair/hat
+  if(dir==="down"){ctx.fillStyle="#111";ctx.fillRect(x+7,y+5,2,2);ctx.fillRect(x+11,y+5,2,2);}
+  ctx.fillStyle=color;     ctx.fillRect(x+3,y+9,14,10);                 // torso
+  ctx.fillStyle="#fff";    ctx.fillRect(x+8,y+11,4,4);                  // badge/shirt
+  const step = frame%2?2:0;
+  ctx.fillStyle="#2b2d5c";
+  ctx.fillRect(x+4,y+19,5,7-step); ctx.fillRect(x+11,y+19,5,7-(2-step)); // legs
+  if(isPlayer){ctx.fillStyle="#ffd23f";ctx.fillRect(x+14,y+8,3,12);}    // sword/scroll
+}
+function draw(){
+  // floors: office carpet, lab tile, job-site dirt
+  ctx.fillStyle="#b8c7e8"; ctx.fillRect(0,0,640,256);
+  ctx.fillStyle="#d9d9d9"; ctx.fillRect(0,256,426,192);
+  ctx.fillStyle="#c9a06c"; ctx.fillRect(426,256,214,192);
+  // floorboards / tiles
+  ctx.strokeStyle="rgba(0,0,0,.08)";
+  for(let x=0;x<640;x+=32){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,448);ctx.stroke();}
+  for(let y=0;y<448;y+=32){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(640,y);ctx.stroke();}
+  // room labels + props
+  ctx.fillStyle="#1a1c2c"; ctx.font="bold 11px Courier New";
+  ctx.fillText("ENGINEERING",24,34); ctx.fillText("OPERATIONS",240,34); ctx.fillText("MARKETING",452,34);
+  ctx.fillText("FINANCE",24,290); ctx.fillText("QA LAB",240,290); ctx.fillText("JOB SITE",452,290);
+  // desks / crates / cones
+  ctx.fillStyle="#8d6e63";
+  [[60,70],[250,70],[450,70],[60,300]].forEach(([x,y])=>{ctx.fillRect(x,y,52,22);ctx.fillStyle="#5d4037";ctx.fillRect(x,y+18,52,4);ctx.fillStyle="#8d6e63";});
+  ctx.fillStyle="#a1887f"; ctx.fillRect(470,380,34,34); ctx.fillRect(510,392,26,26);
+  ctx.fillStyle="#e4572e"; [[455,300],[600,300],[560,410]].forEach(([x,y])=>{ctx.beginPath();ctx.moveTo(x,y+16);ctx.lineTo(x+7,y);ctx.lineTo(x+14,y+16);ctx.fill();});
+  ctx.fillStyle="#fff"; ctx.fillRect(255,300,60,26); ctx.fillStyle="#2e86ab"; ctx.fillRect(260,305,50,4);ctx.fillRect(260,313,38,4);
+  // walls
+  ctx.fillStyle="#4a4e7a"; walls.forEach(([x,y,w,h])=>ctx.fillRect(x,y,w,h));
+  ctx.fillStyle="#6b70a8"; walls.forEach(([x,y,w,h])=>ctx.fillRect(x,y,w,4));
+  // NPCs + badges
+  const near = nearestNpc();
+  for(const d of DEPTS){
+    drawSprite(d.x,d.y,d.color,"down",0,false);
+    const s=npcState(d);
+    ctx.fillStyle="#fff"; ctx.fillRect(d.x+4,d.y-20,14,14);
+    ctx.strokeStyle="#1a1c2c"; ctx.strokeRect(d.x+4,d.y-20,14,14);
+    ctx.fillStyle=s.cls==="blocked"?"#c0392b":s.cls==="audit"?"#b97a14":"#3a9d5c";
+    ctx.font="bold 11px Courier New"; ctx.fillText(s.badge,d.x+7,d.y-9);
+    ctx.fillStyle="#1a1c2c"; ctx.font="bold 9px Courier New";
+    ctx.fillText(d.npc,d.x-8,d.y+38);
+    if(near===d){ctx.strokeStyle="#ffd23f";ctx.lineWidth=3;ctx.strokeRect(d.x-4,d.y-24,28,54);ctx.lineWidth=1;}
+  }
+  drawSprite(player.x,player.y,"#c0392b",player.dir,player.frame,true);
+  if(near && !dialogueFresh){
+    ctx.fillStyle="#1a1c2c"; ctx.font="bold 11px Courier New";
+    ctx.fillText(t("nearby")+" "+near.npc+" [E]",16,442);
+  }
+}
+let dialogueFresh=false;
+function loop(){
+  let dx=0,dy=0;
+  if(keys["a"]||keys["arrowleft"]||touchDir.left){dx=-1;player.dir="left";}
+  if(keys["d"]||keys["arrowright"]||touchDir.right){dx=1;player.dir="right";}
+  if(keys["w"]||keys["arrowup"]||touchDir.up){dy=-1;player.dir="up";}
+  if(keys["s"]||keys["arrowdown"]||touchDir.down){dy=1;player.dir="down";}
+  if(dx||dy){
+    const m=Math.hypot(dx,dy), nx=player.x+dx/m*player.speed, ny=player.y+dy/m*player.speed;
+    if(!collide(nx,player.y)) player.x=nx;
+    if(!collide(player.x,ny)) player.y=ny;
+    player.frame++;
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+render(); loop();
+</script>
+</body>
+</html>
